@@ -56,6 +56,7 @@ when processes exit or restart.
 - Pass one fresh mapping of instance names to finite numeric percentages.
   The function groups contributions by the engine key between the PID and
   `_engtype_`. It clamps negative contributions to zero and caps the result at 100.
+- A selected counter with NaN or either infinity raises `ValueError`. Discard the invalid reading and take a fresh sample. Excluded processes and unselected engines are skipped before numeric conversion.
 - Engine names match the substrings 3D, Compute, CUDA or Graphics, or the exact
   name VR, case-insensitively. Copy and video engines are normally excluded.
 - The result is the maximum across matching engines and adapters. It cannot
@@ -73,6 +74,7 @@ WindowsのGPU使用率から、指定したプロセスの寄与を除いて集�
 
 サンプルが空の場合や、対象エンジンが見つからない場合も結果は0になります。
 空きVRAMやジョブの起動可否は別途確認してください。
+集計対象の値がNaNや無限大なら `ValueError` になります。計測し直し、無効な値を空き時間として扱わないでください。
 
 Issues with minimal synthetic examples are welcome. Keep machine details and
 process lists private. Prepared with AI assistance. [MIT License](LICENSE).

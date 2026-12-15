@@ -51,6 +51,45 @@ class EngineUsageTests(unittest.TestCase):
         self.assertEqual(external_gpu_usage({}, set()), 0)
         self.assertEqual(external_gpu_usage({"_Total": 90}, set()), 0)
 
+    def test_rejects_nonfinite_values_on_included_engines(self):
+        for value in (float("nan"), float("inf"), float("-inf"), "NaN", "1e999"):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                external_gpu_usage({instance(1): 20, instance(2): value}, set())
+
+    def test_ignores_invalid_samples_outside_the_selection(self):
+        sample = {
+            instance(1): float("inf"),
+            instance(2, kind="VideoDecode"): float("nan"),
+            instance(3): 4.5,
+        }
+        self.assertEqual(external_gpu_usage(sample, {1}), 4.5)
+
+    def test_validate_even_after_a_full_engine(self):
+        for invalid in (float("nan"), float("inf"), float("-inf")):
+            first = "pid_7_0_engtype_3D"
+            with self.assertRaises(ValueError):
+                external_gpu_usage({first: 100, "pid_7_1_engtype_3D": invalid}, set())
+            other = {first: 100, "pid_8_1_engtype_3D": invalid}
+            self.assertEqual(external_gpu_usage(other, {8}), 100)
+
+    def test_saturation_does_not_hide_a_bad_sample(self):
+        for kind in ("3D", "CUDA", "VR", "compute_0", "GRAPHICS"):
+            sample = {instance(1): 100, instance(2, 1, kind): "-Infinity"}
+            for items in (sample.items(), reversed(sample.items())):
+                with self.subTest(kind=kind), self.assertRaises(ValueError):
+                    external_gpu_usage(dict(items), set())
+
+    def test_selection_happens_before_parsing_values(self):
+        sample = {
+            "_Total": None,
+            instance(10): "not sampled",
+            instance(11, kind="Copy"): "not sampled",
+            instance(12, kind="Compute_0"): "12.5",
+            instance(13, kind="Compute_0"): -1,
+            instance(14, 1): 10,
+        }
+        self.assertEqual(external_gpu_usage(sample, {10}), 12.5)
+
     def test_invalid_numeric_text_raises(self):
         with self.assertRaises(ValueError):
             external_gpu_usage({instance(7): "missing"}, set())
